@@ -262,19 +262,22 @@ fn test_load_plugin_and_register_systems_rejects_mismatch() {
 
 #[test]
 fn test_load_plugin_with_manifest_rejects_mismatch() {
-    let root = workspace_root();
-    let plugin_dir = root.join("plugins").join("test_abi_mismatch");
-    let manifest_path = plugin_dir.join("plugin.json");
+    // The manifest lives outside the repository tree; `manifest_dir` drops at the end of
+    // this scope, so cleanup survives a panic and no untracked file is left behind.
+    let manifest_dir = tempfile::tempdir().unwrap();
+    let manifest_path = manifest_dir.path().join("plugin.json");
 
-    // Write a temporary manifest pointing to the mismatch plugin
-    let manifest_content = r#"{
-            "name": "ABI Mismatch Test",
-            "version": "1.0.0",
-            "description": "Testing ABI mismatch",
-            "authors": ["MGE Test"],
-            "dependencies": [],
-            "dynamic_library": "libtest_abi_mismatch.so"
-        }"#
+    // `load_plugin_with_manifest` joins `dynamic_library` onto the manifest's parent, and
+    // an absolute path replaces that base, so the manifest still resolves the built plugin.
+    let dynamic_library = plugin_path("test_abi_mismatch");
+    let manifest_content = serde_json::json!({
+        "name": "ABI Mismatch Test",
+        "version": "1.0.0",
+        "description": "Testing ABI mismatch",
+        "authors": ["MGE Test"],
+        "dependencies": [],
+        "dynamic_library": dynamic_library.to_string_lossy(),
+    })
     .to_string();
     std::fs::write(&manifest_path, &manifest_content).unwrap();
 
@@ -285,7 +288,4 @@ fn test_load_plugin_with_manifest_rejects_mismatch() {
             .expect_err("should be rejected")
     };
     assert!(err.contains("ABI version mismatch"), "{err}");
-
-    // Cleanup
-    let _ = std::fs::remove_file(&manifest_path);
 }

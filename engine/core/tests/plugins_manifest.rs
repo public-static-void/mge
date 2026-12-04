@@ -32,7 +32,7 @@ fn test_load_plugin_manifest() {
 
 #[test]
 fn test_load_plugin_with_manifest_and_metadata() {
-    use engine_core::plugins::loader::load_plugin_with_manifest;
+    use engine_core::plugins::loader::{load_plugin_manifest, load_plugin_with_manifest};
     use std::ffi::c_void;
 
     let mut registry = engine_core::ecs::registry::ComponentRegistry::new();
@@ -63,27 +63,25 @@ fn test_load_plugin_with_manifest_and_metadata() {
         .join("test_plugin");
     let manifest_path = plugin_dir.join("plugin.json");
 
-    // Write a test manifest file pointing to the test plugin
-    let manifest_content = r#"
-    {
-        "name": "Test Plugin",
-        "version": "1.0.0",
-        "description": "A test plugin for the Modular Game Engine.",
-        "authors": ["Test Author"],
-        "dependencies": [],
-        "dynamic_library": "libtest_plugin.so"
-    }
-    "#;
-    std::fs::write(&manifest_path, manifest_content).unwrap();
+    // The tracked manifest is the fixture under test: consume it read-only and assert
+    // the metadata the loader depends on, so a missing or corrupted fixture fails here
+    // instead of passing on whatever a prior run happened to leave on disk.
+    let manifest =
+        load_plugin_manifest(&manifest_path).expect("tracked test plugin manifest should parse");
+    assert_eq!(manifest.name, "Test Plugin");
+    assert_eq!(manifest.version, "1.0.0");
+    assert_eq!(manifest.dynamic_library, "libtest_plugin.so");
 
     let mut engine_api = engine_core::plugins::EngineApi {
         spawn_entity: engine_core::plugins::ffi_spawn_entity,
         set_component: engine_core::plugins::ffi_set_component,
     };
 
-    // This should not panic or return an error
     let result = unsafe { load_plugin_with_manifest(&manifest_path, &mut engine_api, world_ptr) };
-    assert!(result.is_ok());
+    assert!(
+        result.is_ok(),
+        "load_plugin_with_manifest should load the tracked fixture: {result:?}"
+    );
 }
 
 #[test]
