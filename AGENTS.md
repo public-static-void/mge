@@ -219,6 +219,17 @@ xtask builds each Rust plugin crate in release mode, then copies `target/release
 - Test modules in `engine_wasm/tests/`.
 - Loaded into the WASM runtime and executed with full state isolation.
 
+### Gate and Build Logs
+
+Capture gate and build transcripts under the build output directory, never the repository root or any tracked directory:
+
+```sh
+make lint      > target/lint.log      2>&1
+make test-rust > target/test-rust.log 2>&1
+```
+
+`target/` is already ignored (`.gitignore:29`), so a `target/<name>.log` capture never shows up in `git status` and cannot be swept into a commit. A transcript redirected to the repository root becomes an untracked file that a later commit can pick up.
+
 ---
 
 ## Repo Conventions
