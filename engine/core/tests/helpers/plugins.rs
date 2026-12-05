@@ -19,5 +19,11 @@ pub fn plugin_bin_path() -> PathBuf {
 }
 
 pub fn test_socket_path(suffix: &str) -> String {
-    format!("/tmp/rust_test_plugin_{suffix}.sock")
+    // A per-process component keeps two concurrent runs from contending over the same
+    // socket name, while the system temp directory keeps the socket off the repo tree.
+    let unique = std::process::id();
+    env::temp_dir()
+        .join(format!("mge_test_plugin_{unique}_{suffix}.sock"))
+        .to_string_lossy()
+        .into_owned()
 }
